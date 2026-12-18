@@ -1,0 +1,13 @@
+{
+  "files": {
+    "main.css": "/Stock-Trading-Platform/static/css/main.e0f89066.css",
+    "main.js": "/Stock-Trading-Platform/static/js/main.d35e2ae0.js",
+    "index.html": "/Stock-Trading-Platform/index.html",
+    "main.e0f89066.css.map": "/Stock-Trading-Platform/static/css/main.e0f89066.css.map",
+    "main.d35e2ae0.js.map": "/Stock-Trading-Platform/static/js/main.d35e2ae0.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.e0f89066.css",
+    "static/js/main.d35e2ae0.js"
+  ]
+}
