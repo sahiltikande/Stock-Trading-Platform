@@ -1,7 +1,17 @@
 // api.js
 import axios from 'axios';
 
-const BASE = 'http://localhost:8000';
+// Backend address. Override at build time with REACT_APP_API_URL.
+export const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:8000';
+const BASE = API_BASE;
+
+// Readable error for the UI, including when the backend isn't running.
+export const apiError = (e, fallback) => {
+  if (!e.response) {
+    return `Can't reach the NeuroTrade server at ${API_BASE}. Start the backend (see README) and try again.`;
+  }
+  return e.response.data?.detail || fallback;
+};
 
 // Automatically attach token to every request
 const api = axios.create({ baseURL: BASE });

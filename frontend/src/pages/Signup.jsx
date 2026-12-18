@@ -1,9 +1,10 @@
 // Signup.jsx
 import React, { useState } from 'react';
 import axios from 'axios';
+import { API_BASE, apiError } from '../services/api';
 import { colors } from '../styles/theme';
 
-const BASE = 'http://localhost:8000/auth';
+const BASE = `${API_BASE}/auth`;
 
 const Signup = ({ onSwitch }) => {
   const [fullName,  setFullName]  = useState('');
@@ -54,7 +55,7 @@ const Signup = ({ onSwitch }) => {
       setStep('verify');
       showOtp(res.data, `Verification code sent to ${email}`);
     } catch (e) {
-      msg('error', e.response?.data?.detail || 'Signup failed.');
+      msg('error', apiError(e, 'Signup failed.'));
     } finally {
       setLoading(false);
     }

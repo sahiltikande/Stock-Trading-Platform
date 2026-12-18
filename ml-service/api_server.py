@@ -137,7 +137,10 @@ app = FastAPI(
 # Allow React frontend (port 3000) to call this API
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "https://sahiltikande.github.io",   # GitHub Pages frontend
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

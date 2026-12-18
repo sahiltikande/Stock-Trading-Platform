@@ -1,12 +1,13 @@
 // Login.jsx
 import React, { useState } from 'react';
 import axios from 'axios';
+import { API_BASE, apiError } from '../services/api';
 // Change import at top
 import { GoogleLogin } from '@react-oauth/google';  // instead of useGoogleLogin
 import Signup from './Signup';
 import { colors } from '../styles/theme';
 
-const BASE = 'http://localhost:8000/auth';
+const BASE = `${API_BASE}/auth`;
 
 export default function Login({ onLogin }) {
 
@@ -60,7 +61,7 @@ export default function Login({ onLogin }) {
         onLogin(res.data.user);
       }
     } catch (e) {
-      msg('error', e.response?.data?.detail || 'Login failed.');
+      msg('error', apiError(e, 'Login failed.'));
     } finally { setLoading(false); }
   };
 
@@ -78,7 +79,7 @@ export default function Login({ onLogin }) {
       setStep('otp');
       showOtp(res.data, 'OTP sent to your mobile.');
     } catch (e) {
-      msg('error', e.response?.data?.detail || 'Failed to send OTP.');
+      msg('error', apiError(e, 'Failed to send OTP.'));
     } finally { setLoading(false); }
   };
 
@@ -396,7 +397,7 @@ export default function Login({ onLogin }) {
                     onLogin(res.data.user);
                   }
                 } catch (e) {
-                  msg('error', e.response?.data?.detail || 'Google sign-in failed.');
+                  msg('error', apiError(e, 'Google sign-in failed.'));
                 } finally {
                   setLoading(false);
                 }
