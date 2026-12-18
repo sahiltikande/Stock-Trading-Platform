@@ -142,11 +142,13 @@ export const SupportPage = () => (
     }}>
       {[
         { icon: '📧', title: 'Email Support',
-          desc: 'support@neurotrade.ai', sub: 'Response within 24 hours' },
+          desc: 'sahiltikande@gmail.com', href: 'mailto:sahiltikande@gmail.com',
+          sub: 'Response within 24 hours' },
         { icon: '💬', title: 'Live Chat',
           desc: 'Chat with our team', sub: 'Available 9AM - 6PM IST' },
         { icon: '📞', title: 'Phone Support',
-          desc: '+91 9309944232', sub: 'Mon-Fri, 9AM - 6PM IST' },
+          desc: '+91 9172784728', href: 'tel:+919172784728',
+          sub: 'Mon-Fri, 9AM - 6PM IST' },
       ].map((item, i) => (
         <div key={i} style={{ ...card, textAlign: 'center' }}>
           <p style={{ fontSize: 32, marginBottom: 10 }}>{item.icon}</p>
@@ -155,8 +157,13 @@ export const SupportPage = () => (
             {item.title}
           </p>
           <p style={{ fontSize: 13, color: colors.primary, fontWeight: 500,
-                      marginBottom: 4 }}>
-            {item.desc}
+                      marginBottom: 4, wordBreak: 'break-word' }}>
+            {item.href ? (
+              <a href={item.href}
+                 style={{ color: 'inherit', textDecoration: 'none' }}>
+                {item.desc}
+              </a>
+            ) : item.desc}
           </p>
           <p style={{ fontSize: 12, color: colors.textMuted }}>{item.sub}</p>
         </div>
