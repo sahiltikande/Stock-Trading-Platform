@@ -8,6 +8,8 @@ import BiasAlert           from '../components/BiasAlert';
 import TradingPanel        from '../components/TradingPanel';
 import AlertsPanel         from '../components/AlertsPanel';
 import ConfidenceMeter     from '../components/ConfidenceMeter';
+import BacktestPanel       from '../components/BacktestPanel';
+import ExplainabilityPanel from '../components/ExplainabilityPanel';
 import { colors, shadow, card } from '../styles/theme';
 import {
   fetchPredict, fetchSentiment, fetchHistory,
@@ -235,6 +237,15 @@ const StockDetail = ({ symbol, onBack, cart, onAddCart, portfolio,
           <>
             {/* OVERVIEW TAB */}
             {tab === 'overview' && (
+              <div>
+              <div style={{ ...card, marginBottom: 16 }}>
+                <p style={{ fontSize: 13, fontWeight: 600,
+                            color: colors.textMuted, marginBottom: 16,
+                            textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  AI Explainability: why this prediction?
+                </p>
+                <ExplainabilityPanel symbol={symbol} />
+              </div>
               <div style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 300px', gap: 16,
@@ -351,6 +362,7 @@ const StockDetail = ({ symbol, onBack, cart, onAddCart, portfolio,
                     <SentimentPanel data={sentiment} />
                   </div>
                 </div>
+              </div>
               </div>
             )}
 
@@ -547,8 +559,10 @@ const StockDetail = ({ symbol, onBack, cart, onAddCart, portfolio,
 
             {/* TRADE TAB */}
             {tab === 'trade' && (
+              <div>
               <div style={{
                 display: 'grid', gridTemplateColumns: '360px 1fr', gap: 16,
+                marginBottom: 16,
               }}>
                 <div style={{ ...card }}>
                   <p style={{ fontSize: 13, fontWeight: 600,
@@ -571,6 +585,10 @@ const StockDetail = ({ symbol, onBack, cart, onAddCart, portfolio,
                   </p>
                   <CandlestickChart candles={candles} />
                 </div>
+              </div>
+              <div style={{ ...card }}>
+                <BacktestPanel symbol={symbol} />
+              </div>
               </div>
             )}
 

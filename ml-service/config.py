@@ -11,10 +11,14 @@ DB_NAME     = os.getenv("DB_NAME", "neurotrade")
 DB_USER     = os.getenv("DB_USER", "postgres")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "postgres")
 
-DATABASE_URL = (
+# Cloud hosts (Railway, Render) provide one DATABASE_URL; locally we build it.
+DATABASE_URL = os.getenv("DATABASE_URL") or (
     f"postgresql://{DB_USER}:{DB_PASSWORD}"
     f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 )
+# SQLAlchemy needs "postgresql://"; some hosts still hand out "postgres://"
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
 
 STOCKS = [
     "RELIANCE.NS",

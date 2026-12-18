@@ -90,3 +90,9 @@ export const toggle2FA           = ()     => api.post('/settings/toggle-2fa');
 export const resetPortfolio      = ()     => api.post('/settings/reset-portfolio');
 export const clearWatchlist      = ()     => api.post('/settings/clear-watchlist');
 export const clearAlerts         = ()     => api.post('/settings/clear-alerts');
+// Backtesting, explainable AI and support tickets
+export const fetchBacktest = (symbol, strategy = 'all') =>
+  api.get(`/backtest/${symbol}?strategy=${strategy}`);
+export const fetchExplain = (symbol) =>
+  cached(`explain_${symbol}`, CACHE_TTL.predict, () => api.get(`/explain/${symbol}`));
+export const raiseTicket = (data) => api.post('/support/ticket', data);

@@ -200,6 +200,27 @@ def email_configured() -> bool:
 def sms_configured() -> bool:
     return bool(os.getenv("TWILIO_ACCOUNT_SID") and os.getenv("TWILIO_AUTH_TOKEN"))
 
+def send_email(to_email: str, subject: str, html: str) -> bool:
+    """Send an HTML email through the configured SMTP account.
+    Without SMTP settings (local dev) it only logs, and returns False."""
+    if not email_configured():
+        print(f"   [DEV] SMTP not configured. Email to {to_email} not sent: {subject}")
+        return False
+    try:
+        msg = MIMEMultipart()
+        msg["Subject"] = subject
+        msg["From"]    = os.getenv("SMTP_USER")
+        msg["To"]      = to_email
+        msg.attach(MIMEText(html, "html"))
+        with smtplib.SMTP("smtp.gmail.com", 587) as server:
+            server.starttls()
+            server.login(os.getenv("SMTP_USER"), os.getenv("SMTP_PASSWORD"))
+            server.sendmail(os.getenv("SMTP_USER"), to_email, msg.as_string())
+        return True
+    except Exception as e:
+        print(f"   Email send failed: {e}")
+        return False
+
 def dev_otp_field(otp: str, channel: str = "email") -> dict:
     """Extra response field with the OTP, only when that channel can't deliver it.
     Once SMTP/Twilio is set in .env this returns {} and codes are never exposed."""

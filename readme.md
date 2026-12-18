@@ -10,6 +10,9 @@ NeuroTrade AI is a full-stack paper-trading platform for 15 large NSE stocks. It
 - Portfolio analytics with live profit and loss
 - Price alerts and watchlist
 - Rule-based AI trading bot (profit target, stop-loss, RSI, confidence)
+- **Backtesting**: compare RSI, MACD, AI-confidence and buy-and-hold strategies on 2 years of history (return, Sharpe ratio, max drawdown, trades)
+- **Explainable AI**: shows which factors (RSI, MACD, moving averages, Bollinger Bands, volume, momentum, news sentiment) push each signal up or down
+- Support tickets saved to the database and emailed to the support inbox
 - Secure login: email + OTP verification, two-step login, Google sign-in, mobile OTP, JWT tokens
 
 ## Tech stack
@@ -74,6 +77,9 @@ ml-service/        FastAPI backend, ML training, trading bot, price simulator
   auth_*.py        Authentication (signup, OTP, JWT, Google, phone)
   train_model.py   LSTM training, FinBERT sentiment, confidence score
   trading_bot.py   Rule-based AI trading bot
+  backtest_engine.py  Strategy backtesting (returns, Sharpe, drawdown)
+  explainability.py   Factor contributions behind each prediction
+  Procfile         Start command for Railway/Render hosting
   models/          Trained LSTM models (.h5)
 frontend/          React app (pages, components, API client)
 ```

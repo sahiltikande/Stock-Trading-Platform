@@ -18,8 +18,11 @@ from config import DATABASE_URL, STOCKS
 
 from auth_models import create_auth_tables
 from auth_routes import router as auth_router
+from auth_utils  import send_email
 
 from indicators import get_all_indicators
+from backtest_engine import run_full_backtest
+from explainability import compute_feature_contributions
 from alerts     import create_alerts_table, check_alerts
 
 from stock_simulator import (
@@ -161,6 +164,7 @@ scalers = {}
 async def load_models():
     create_auth_tables()
     create_alerts_table()
+    create_support_tables()
 
     try:
         from tensorflow.keras.models import load_model
@@ -1931,3 +1935,151 @@ def clear_alerts(authorization: Optional[str] = Header(None)):
             "DELETE FROM price_alerts WHERE user_id = :uid"
         ), {"uid": user_id})
     return {"success": True, "message": "All alerts cleared."}
+
+
+# ─────────────────────────────────────────────────────
+# ROUTE: GET /health
+# Lightweight check for hosting platforms (Railway, Render)
+# ─────────────────────────────────────────────────────
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+# ─────────────────────────────────────────────────────
+# ROUTE: GET /backtest/{symbol}
+# Test trading strategies on historical prices
+# ─────────────────────────────────────────────────────
+
+@app.get("/backtest/{symbol}")
+def backtest_stock(symbol: str, strategy: str = "all", capital: float = 100000):
+    symbol = symbol.upper()
+    if symbol not in STOCKS:
+        raise HTTPException(status_code=404, detail=f"{symbol} not found.")
+
+    valid_strategies = ["rsi", "macd", "confidence", "buyhold", "all"]
+    if strategy not in valid_strategies:
+        raise HTTPException(status_code=400,
+                            detail=f"Strategy must be one of {valid_strategies}")
+    if not (1000 <= capital <= 100_000_000):
+        raise HTTPException(status_code=400,
+                            detail="Capital must be between 1,000 and 10,00,00,000.")
+
+    result = run_full_backtest(symbol, strategy, capital)
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
+
+
+# ─────────────────────────────────────────────────────
+# ROUTE: GET /explain/{symbol}
+# Which factors pushed the AI signal up or down
+# ─────────────────────────────────────────────────────
+
+@app.get("/explain/{symbol}")
+def explain_prediction(symbol: str):
+    symbol = symbol.upper()
+    if symbol not in STOCKS:
+        raise HTTPException(status_code=404, detail=f"{symbol} not found.")
+
+    result = compute_feature_contributions(symbol)
+    if not result:
+        raise HTTPException(status_code=400,
+                            detail="Not enough data to compute explainability.")
+    return result
+
+
+# ─────────────────────────────────────────────────────
+# SUPPORT TICKETS
+# Saved to the database, then emailed to the support inbox
+# ─────────────────────────────────────────────────────
+
+SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "sahiltikande@gmail.com")
+
+def create_support_tables():
+    with engine.begin() as conn:
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS support_tickets (
+                id          SERIAL PRIMARY KEY,
+                ticket_id   VARCHAR(20)  UNIQUE NOT NULL,
+                user_id     INTEGER,
+                name        VARCHAR(255),
+                email       VARCHAR(255),
+                category    VARCHAR(50),
+                priority    VARCHAR(20),
+                subject     VARCHAR(255) NOT NULL,
+                description TEXT         NOT NULL,
+                status      VARCHAR(20)  DEFAULT 'Open',
+                created_at  TIMESTAMP    DEFAULT NOW()
+            );
+        """))
+
+
+@app.post("/support/ticket")
+def raise_ticket(req: dict, authorization: Optional[str] = Header(None)):
+    import html, secrets
+    user_id = require_user_id(authorization)
+
+    def field(key, default="", limit=255):
+        return str(req.get(key, default) or default).strip()[:limit]
+
+    name        = field("name")
+    category    = field("category", "General", 50)
+    priority    = field("priority", "Medium", 20)
+    subject     = field("subject")
+    description = field("description", limit=5000)
+
+    if not subject or not description:
+        raise HTTPException(status_code=400,
+                            detail="Subject and description are required.")
+    if priority not in ("Low", "Medium", "High", "Critical"):
+        priority = "Medium"
+
+    # Reply goes to the account's own email, not an address typed in the form
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT email, full_name FROM users WHERE id = :uid"),
+                           {"uid": user_id}).fetchone()
+    # Prefer the account's email; phone-login accounts have none, so use the form's
+    email = (row[0] if row else "") or field("email")
+    if email and "@" not in email:
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    name  = name or (row[1] if row and row[1] else "NeuroTrade user")
+
+    ticket_id = "NT-" + str(secrets.randbelow(900000) + 100000)
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO support_tickets
+                (ticket_id, user_id, name, email, category, priority, subject, description)
+            VALUES (:tid, :uid, :name, :email, :cat, :pri, :sub, :desc)
+        """), {"tid": ticket_id, "uid": user_id, "name": name, "email": email,
+               "cat": category, "pri": priority, "sub": subject, "desc": description})
+
+    e = html.escape
+    rows = "".join(
+        f"<tr><td style='padding:6px 12px;color:#666'>{e(k)}</td>"
+        f"<td style='padding:6px 12px;color:#111'>{e(v)}</td></tr>"
+        for k, v in [("Ticket ID", ticket_id), ("Name", name), ("Email", email or "-"),
+                     ("Category", category), ("Priority", priority), ("Subject", subject)]
+    )
+    admin_html = (
+        "<div style='font-family:Arial,sans-serif;max-width:600px'>"
+        "<h2 style='color:#1B4FD8'>New support ticket</h2>"
+        f"<table style='border-collapse:collapse'>{rows}</table>"
+        f"<p style='white-space:pre-wrap;color:#333'>{e(description)}</p></div>"
+    )
+    send_email(SUPPORT_EMAIL, f"[{ticket_id}] {priority}: {subject}", admin_html)
+
+    if email:
+        user_html = (
+            "<div style='font-family:Arial,sans-serif;max-width:600px'>"
+            f"<h2 style='color:#1B4FD8'>We received your ticket {e(ticket_id)}</h2>"
+            f"<p>Hi {e(name)}, thanks for contacting NeuroTrade AI support. "
+            "We usually reply within 24 hours.</p>"
+            f"<p><b>Subject:</b> {e(subject)}</p></div>"
+        )
+        send_email(email, f"[{ticket_id}] Your NeuroTrade support ticket", user_html)
+
+    return {"success": True, "ticket_id": ticket_id,
+            "message": f"Ticket {ticket_id} submitted. We'll reply within 24 hours."}
+
