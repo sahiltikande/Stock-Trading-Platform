@@ -1492,10 +1492,14 @@ def get_portfolio_analytics(
             WHERE  user_id = :uid
         """), {"uid": user_id}).fetchone()
 
+        # Current holdings with their live price (NULL if none yet)
         holdings = conn.execute(text("""
-            SELECT symbol, quantity, avg_buy_price
-            FROM   paper_portfolio
-            WHERE  quantity > 0 AND user_id = :uid
+            SELECT p.symbol, p.quantity, p.avg_buy_price,
+                   lp.price, lp.change_pct
+            FROM   paper_portfolio p
+            LEFT   JOIN live_prices lp ON lp.symbol = p.symbol
+            WHERE  p.quantity > 0 AND p.user_id = :uid
+            ORDER  BY p.symbol
         """), {"uid": user_id}).fetchall()
 
     balance        = float(bal_row[0]) if bal_row else 100000.0
@@ -1506,56 +1510,47 @@ def get_portfolio_analytics(
     total_invested = sum(float(t[4]) for t in trades if t[1] == "BUY")
     total_returned = sum(float(t[4]) for t in trades if t[1] == "SELL")
 
-    current_value = balance
+    # Per-holding breakdown: unrealised P&L of what the user holds now.
+    # A holding without a live price yet is valued at its average buy price.
+    breakdown     = []
+    current_value = balance  # start with cash
     for h in holdings:
-        with engine.connect() as conn:
-            live = conn.execute(text("""
-                SELECT price FROM live_prices
-                WHERE  symbol = :symbol
-            """), {"symbol": h[0]}).fetchone()
-        if live:
-            current_value += float(live[0]) * int(h[1])
+        symbol        = h[0]
+        quantity      = int(h[1])
+        avg_buy       = float(h[2])
+        current_price = float(h[3]) if h[3] is not None else avg_buy
+        day_change    = float(h[4]) if h[4] is not None else 0.0
+        invested      = round(avg_buy * quantity, 2)
+        current_val   = round(current_price * quantity, 2)
+        pnl           = round(current_val - invested, 2)
+        pnl_pct       = round((pnl / invested) * 100, 2) if invested > 0 else 0.0
+
+        current_value += current_val
+        breakdown.append({
+            "symbol":         symbol,
+            "quantity":       quantity,
+            "avg_buy_price":  round(avg_buy, 2),
+            "current_price":  round(current_price, 2),
+            "day_change_pct": round(day_change, 2),
+            "invested":       invested,
+            "current_value":  current_val,
+            "pnl":            pnl,
+            "pnl_pct":        pnl_pct,
+            "is_profit":      pnl >= 0,
+        })
 
     total_pnl     = round(current_value - starting_bal, 2)
     total_pnl_pct = round((total_pnl / starting_bal) * 100, 2)
 
-    symbol_stats = {}
-    for t in trades:
-        sym = t[0]
-        if sym not in symbol_stats:
-            symbol_stats[sym] = {"invested": 0, "returned": 0, "trades": 0}
-        if t[1] == "BUY":
-            symbol_stats[sym]["invested"] += float(t[4])
-        else:
-            symbol_stats[sym]["returned"] += float(t[4])
-        symbol_stats[sym]["trades"] += 1
-
-    breakdown = [
+    allocation = [
         {
-            "symbol":   sym,
-            "invested": round(v["invested"], 2),
-            "returned": round(v["returned"], 2),
-            "pnl":      round(v["returned"] - v["invested"], 2),
-            "trades":   v["trades"],
+            "symbol": b["symbol"].replace(".NS", ""),
+            "value":  b["current_value"],
+            "pct":    round((b["current_value"] / current_value) * 100, 1)
+                      if current_value > 0 else 0,
         }
-        for sym, v in symbol_stats.items()
+        for b in breakdown
     ]
-
-    allocation = []
-    for h in holdings:
-        with engine.connect() as conn:
-            live = conn.execute(text("""
-                SELECT price FROM live_prices
-                WHERE  symbol = :symbol
-            """), {"symbol": h[0]}).fetchone()
-        if live:
-            val = float(live[0]) * int(h[1])
-            pct = round((val / current_value) * 100, 1) if current_value > 0 else 0
-            allocation.append({
-                "symbol": h[0].replace(".NS", ""),
-                "value":  round(val, 2),
-                "pct":    pct,
-            })
 
     cash_pct = round((balance / current_value) * 100, 1) if current_value > 0 else 100
     allocation.append({"symbol": "Cash", "value": round(balance, 2), "pct": cash_pct})

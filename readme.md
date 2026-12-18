@@ -7,7 +7,7 @@ NeuroTrade AI is a full-stack paper-trading platform for 15 large NSE stocks. It
 - Live dashboard of 15 NSE stocks with simulated real-time prices and AI signals
 - Stock detail: candlestick chart, predicted price, confidence meter, RSI, MACD, Bollinger Bands, news sentiment
 - Paper trading: buy and sell with wallet, holdings, average price and trade history
-- Portfolio analytics with live profit and loss
+- Portfolio analytics dashboard: allocation, profit and loss by stock, win rate, best and worst performers
 - Price alerts and watchlist
 - Rule-based AI trading bot (profit target, stop-loss, RSI, confidence)
 - **Backtesting**: compare RSI, MACD, AI-confidence and buy-and-hold strategies on 2 years of history (return, Sharpe ratio, max drawdown, trades)
